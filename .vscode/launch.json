@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Run Discount Rule Validator",
+      "request": "launch",
+      "mainClass": "com.discountvalidator.Main",
+      "projectName": "discount-rule-validator",
+      "env": {
+        "DB_URL": "jdbc:mysql://localhost:3306/discount_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC",
+        "DB_USER": "root",
+        "DB_PASSWORD": "YOUR_MYSQL_PASSWORD",
+        "SERVER_PORT": "8081"
+      }
+    }
+  ]
+}
