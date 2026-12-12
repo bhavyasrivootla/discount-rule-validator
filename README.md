@@ -35,13 +35,14 @@ Server starts on `http://localhost:8081` (or your configured port). **Open that 
 
 Open `requests.http` in VS Code and click **Send Request** to try every endpoint.
 
-## 4. Run the unit tests (no DB needed)
+## 4. Run the tests
 ```
-mvn compile
-javac -cp target/classes -d target/test-classes src/test/java/com/discountvalidator/DiscountEngineSelfTest.java
-java -cp target/classes:target/test-classes com.discountvalidator.DiscountEngineSelfTest
+mvn test
 ```
-(On Windows use `;` instead of `:` in the classpath.)
+* `DiscountEngineTest` / `JsonTest` - pure logic, no database needed.
+* `RedemptionConcurrencyTest` - fires 8-12 simultaneous requests at a real MySQL (separate database
+  `discount_test`) and proves that per-user limits, global limits and duplicate orders hold under concurrency.
+  Set your password first: `$env:DB_PASSWORD="your-password"; mvn test`. If MySQL is unreachable these tests skip.
 
 ## 5. API
 

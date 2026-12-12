@@ -18,6 +18,11 @@ public final class Database {
         this.url = url; this.user = user; this.password = password; this.port = port;
     }
 
+    /** Creates a Database for explicit settings (used by tests). */
+    public static Database of(String url, String user, String password, int port) {
+        return new Database(url, user, password, port);
+    }
+
     public static Database fromConfig() {
         Properties p = new Properties();
         try (InputStream in = Database.class.getResourceAsStream("/application.properties")) {
