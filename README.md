@@ -140,3 +140,14 @@ src/test/java               DiscountEngineSelfTest (no framework)
 * `Access denied for user 'root'` → wrong password in `application.properties`.
 * `Communications link failure` → MySQL isn't running / wrong port.
 * `Address already in use` → change `server.port` or `SERVER_PORT`.
+
+## Run with Docker
+
+Requires Docker Desktop.
+
+    docker compose up --build
+
+Then open http://localhost:8081.
+MySQL starts automatically and loads `sql/schema.sql` and `sql/seed.sql`.
+
+To reset the database: `docker compose down -v`
