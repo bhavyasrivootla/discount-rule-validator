@@ -1,6 +1,7 @@
 package com.discountvalidator.service;
 
 import com.discountvalidator.model.*;
+import com.discountvalidator.rules.*;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -10,22 +11,41 @@ import java.util.*;
 /**
  * Pure business-rule engine (no database, no HTTP) so it is easy to unit-test.
  *
- * Rules, evaluated per coupon in the order the codes were submitted:
- * 1. coupon exists and is active
- * 2. validity window (validFrom <= now <= validTo)
- * 3. minimum order amount (checked against the ORIGINAL cart subtotal)
- * 4. per-user usage limit (from redemption history)
- * 5. global usage limit (optional)
- * 6. combination rules vs. coupons already accepted in this request:
- * - both coupons must be stackable
- * - neither may list the other as incompatible
+ * Each check is a small, pluggable rule class (see the rules package):
+ * - DiscountRule: checks one coupon on its own (active, validity window,
+ * minimum order, per-user limit, global limit)
+ * - CombinationRule: checks a coupon against one already accepted in this
+ * request (stackable, incompatible)
+ *
+ * Rules run in list order and the first failure becomes the rejection reason.
+ * To add a new rule, write a new class and add it to the list in the
+ * constructor; no existing code needs to change.
  *
  * Discounts are applied sequentially: each accepted coupon is calculated on the
- * amount that
- * is still payable after earlier coupons. The total discount can never exceed
- * the subtotal.
+ * amount that is still payable after earlier coupons. The total discount can
+ * never exceed the subtotal.
  */
 public final class DiscountEngine {
+
+    private final List<DiscountRule> rules;
+    private final List<CombinationRule> combinationRules;
+
+    /** Default rule set, in the same order the engine always used. */
+    public DiscountEngine() {
+        this(List.of(new ActiveRule(),
+                new ValidityWindowRule(),
+                new MinOrderAmountRule(),
+                new PerUserLimitRule(),
+                new GlobalUsageLimitRule()),
+                List.of(new StackableRule(),
+                        new IncompatibleCouponRule()));
+    }
+
+    /** Custom rule set: a new rule is just a new class passed in here. */
+    public DiscountEngine(List<DiscountRule> rules, List<CombinationRule> combinationRules) {
+        this.rules = List.copyOf(rules);
+        this.combinationRules = List.copyOf(combinationRules);
+    }
 
     public ValidationResult evaluate(Cart cart,
             List<String> requestedCodes,
@@ -149,37 +169,24 @@ public final class DiscountEngine {
 
     private CouponDecision checkIndividualRules(Coupon c, BigDecimal subtotal, Map<String, Integer> userUsage,
             Map<String, Integer> totalUsage, LocalDateTime now) {
-        if (!c.active())
-            return CouponDecision.rejected(c.code(), c.id(), "COUPON_INACTIVE", "Coupon is not active");
-        if (now.isBefore(c.validFrom()))
-            return CouponDecision.rejected(c.code(), c.id(), "COUPON_NOT_YET_VALID",
-                    "Coupon is valid from " + c.validFrom());
-        if (now.isAfter(c.validTo()))
-            return CouponDecision.rejected(c.code(), c.id(), "COUPON_EXPIRED", "Coupon expired on " + c.validTo());
-        if (subtotal.compareTo(c.minOrderAmount()) < 0)
-            return CouponDecision.rejected(c.code(), c.id(), "MIN_ORDER_NOT_MET",
-                    "Minimum order amount is " + c.minOrderAmount().toPlainString()
-                            + " but cart subtotal is " + subtotal.toPlainString());
-        int used = userUsage.getOrDefault(c.code(), 0);
-        if (used >= c.perUserLimit())
-            return CouponDecision.rejected(c.code(), c.id(), "USER_LIMIT_REACHED",
-                    "User has already redeemed this coupon " + used + " time(s); limit is " + c.perUserLimit());
-        if (c.totalUsageLimit() != null && totalUsage.getOrDefault(c.code(), 0) >= c.totalUsageLimit())
-            return CouponDecision.rejected(c.code(), c.id(), "GLOBAL_LIMIT_REACHED",
-                    "Coupon has reached its total redemption limit");
+        RuleContext ctx = new RuleContext(subtotal, userUsage, totalUsage, now);
+        for (DiscountRule rule : rules) {
+            Optional<Rejection> failure = rule.check(c, ctx);
+            if (failure.isPresent())
+                return CouponDecision.rejected(c.code(), c.id(),
+                        failure.get().reasonCode(), failure.get().message());
+        }
         return null;
     }
 
     private CouponDecision checkCombination(Coupon c, List<Coupon> accepted) {
         for (Coupon a : accepted) {
-            if (!a.stackable() || !c.stackable()) {
-                String who = !a.stackable() ? a.code() : c.code();
-                return CouponDecision.rejected(c.code(), c.id(), "COMBINATION_NOT_ALLOWED",
-                        who + " cannot be combined with other coupons");
+            for (CombinationRule rule : combinationRules) {
+                Optional<Rejection> failure = rule.check(c, a);
+                if (failure.isPresent())
+                    return CouponDecision.rejected(c.code(), c.id(),
+                            failure.get().reasonCode(), failure.get().message());
             }
-            if (c.incompatibleWith().contains(a.code()) || a.incompatibleWith().contains(c.code()))
-                return CouponDecision.rejected(c.code(), c.id(), "COMBINATION_NOT_ALLOWED",
-                        c.code() + " cannot be combined with " + a.code());
         }
         return null;
     }
