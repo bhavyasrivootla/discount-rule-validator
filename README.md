@@ -151,3 +151,22 @@ Then open http://localhost:8081.
 MySQL starts automatically and loads `sql/schema.sql` and `sql/seed.sql`.
 
 To reset the database: `docker compose down -v`
+
+## Concurrency safety
+
+`RedemptionConcurrencyTest` fires many checkouts at the same moment against a real MySQL
+and asserts that usage limits are never exceeded:
+
+- 8 parallel orders by one user on a 1-per-user coupon -> exactly 1 redemption
+- 12 users on a coupon with total limit 3 -> exactly 3 redemptions
+- the same order submitted 6 times at once -> exactly 1 redemption
+
+This works because coupon rows are locked with `SELECT ... FOR UPDATE` inside one transaction,
+and a UNIQUE key on the order guarantees idempotency.
+
+Run it against the Docker database:
+
+    docker compose up -d db
+    $env:TEST_DB_URL = "jdbc:mysql://localhost:3307/discount_test?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+    $env:TEST_DB_PASSWORD = "root123"
+    mvn test -Dtest=RedemptionConcurrencyTest
