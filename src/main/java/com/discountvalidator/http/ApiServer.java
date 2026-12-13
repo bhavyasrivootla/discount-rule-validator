@@ -25,7 +25,9 @@ public final class ApiServer {
         this.server.setExecutor(Executors.newFixedThreadPool(16));
     }
 
-    public void start() { server.start(); }
+    public void start() {
+        server.start();
+    }
 
     private void handle(HttpExchange ex) throws IOException {
         String p = ex.getRequestURI().getPath();
@@ -65,28 +67,38 @@ public final class ApiServer {
     }
 
     private Object[] route(String method, String path, HttpExchange ex) throws IOException {
-        if (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
-        String[] seg = path.split("/");   // "", "api", "coupons", ...
+        if (path.length() > 1 && path.endsWith("/"))
+            path = path.substring(0, path.length() - 1);
+        String[] seg = path.split("/"); // "", "api", "coupons", ...
 
-        if (path.equals("/health") && method.equals("GET")) return ok(Map.of("status", "UP"));
+        if (path.equals("/health") && method.equals("GET"))
+            return ok(Map.of("status", "UP"));
 
-        if (path.equals("/api/coupons/validate")) { requireMethod(method, "POST"); return ok(validate(ex)); }
-        if (path.equals("/api/coupons/apply"))    { requireMethod(method, "POST"); return ok(apply(ex)); }
+        if (path.equals("/api/coupons/validate")) {
+            requireMethod(method, "POST");
+            return ok(validate(ex));
+        }
+        if (path.equals("/api/coupons/apply")) {
+            requireMethod(method, "POST");
+            return ok(apply(ex));
+        }
 
         if (path.equals("/api/coupons")) {
             if (method.equals("POST")) {
                 Coupon c = service.createCoupon(Requests.coupon(Requests.object(Json.parse(readBody(ex)))));
-                return new Object[]{201, couponJson(c)};
+                return new Object[] { 201, couponJson(c) };
             }
             requireMethod(method, "GET");
             List<Object> list = new ArrayList<>();
-            for (Coupon c : service.listCoupons()) list.add(couponJson(c));
+            for (Coupon c : service.listCoupons())
+                list.add(couponJson(c));
             return ok(list);
         }
         if (seg.length == 4 && seg[1].equals("api") && seg[2].equals("coupons")) {
             String code = decode(seg[3]);
-            if (method.equals("GET")) return ok(couponJson(service.getCoupon(code)));
-            if (method.equals("DELETE")) {   // soft delete: coupon is deactivated, history is kept
+            if (method.equals("GET"))
+                return ok(couponJson(service.getCoupon(code)));
+            if (method.equals("DELETE")) { // soft delete: coupon is deactivated, history is kept
                 service.deactivateCoupon(code);
                 return ok(Map.of("code", code.toUpperCase(), "active", false));
             }
@@ -95,7 +107,8 @@ public final class ApiServer {
         if (seg.length == 5 && seg[1].equals("api") && seg[2].equals("users") && seg[4].equals("redemptions")) {
             requireMethod(method, "GET");
             List<Object> list = new ArrayList<>();
-            for (Redemption r : service.redemptionsOf(decode(seg[3]))) list.add(redemptionJson(r));
+            for (Redemption r : service.redemptionsOf(decode(seg[3])))
+                list.add(redemptionJson(r));
             return ok(list);
         }
         throw new ApiException(404, "NOT_FOUND", "No route for " + method + " " + path);
@@ -105,21 +118,28 @@ public final class ApiServer {
     private Object validate(HttpExchange ex) throws IOException {
         Map<String, Object> b = Requests.object(Json.parse(readBody(ex)));
         Cart cart = Requests.cart(b);
-        return resultJson(service.validate(cart, Requests.strings(b, "couponCodes")), null);
+        EvaluationMode mode = Requests.mode(b);
+        return resultJson(service.validate(cart, Requests.strings(b, "couponCodes"), mode), null, mode);
     }
 
     private Object apply(HttpExchange ex) throws IOException {
         Map<String, Object> b = Requests.object(Json.parse(readBody(ex)));
         Cart cart = Requests.cart(b);
         String orderId = Requests.str(b, "orderId", true);
-        return resultJson(service.apply(cart, Requests.strings(b, "couponCodes"), orderId), orderId);
+        EvaluationMode mode = Requests.mode(b);
+        return resultJson(service.apply(cart, Requests.strings(b, "couponCodes"), orderId, mode), orderId, mode);
     }
 
-    // ------------------------------------------------------------------ JSON mapping
-    private static Map<String, Object> resultJson(ValidationResult r, String orderId) {
+    // ------------------------------------------------------------------ JSON
+    // mapping
+    private static Map<String, Object> resultJson(ValidationResult r, String orderId, EvaluationMode mode) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("userId", r.userId());
-        if (orderId != null) { m.put("orderId", orderId); m.put("redeemed", r.anyApplied()); }
+        m.put("mode", mode);
+        if (orderId != null) {
+            m.put("orderId", orderId);
+            m.put("redeemed", r.anyApplied());
+        }
         m.put("subtotal", r.subtotal());
         m.put("totalDiscount", r.totalDiscount());
         m.put("finalAmount", r.finalAmount());
@@ -169,10 +189,13 @@ public final class ApiServer {
     }
 
     // ------------------------------------------------------------------ utils
-    private static Object[] ok(Object body) { return new Object[]{200, body}; }
+    private static Object[] ok(Object body) {
+        return new Object[] { 200, body };
+    }
 
     private static void requireMethod(String actual, String expected) {
-        if (!actual.equals(expected)) throw new ApiException(405, "METHOD_NOT_ALLOWED", "Use " + expected);
+        if (!actual.equals(expected))
+            throw new ApiException(405, "METHOD_NOT_ALLOWED", "Use " + expected);
     }
 
     private static Map<String, Object> error(String code, String message) {
@@ -183,5 +206,7 @@ public final class ApiServer {
         return new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
     }
 
-    private static String decode(String s) { return URLDecoder.decode(s, StandardCharsets.UTF_8); }
+    private static String decode(String s) {
+        return URLDecoder.decode(s, StandardCharsets.UTF_8);
+    }
 }
