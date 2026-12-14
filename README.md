@@ -170,3 +170,7 @@ Run it against the Docker database:
     $env:TEST_DB_URL = "jdbc:mysql://localhost:3307/discount_test?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
     $env:TEST_DB_PASSWORD = "root123"
     mvn test -Dtest=RedemptionConcurrencyTest
+
+## Tech stack
+
+Java 17, Spring Boot 3.5 (REST API), MySQL 8 (plain JDBC with row-level locking), JUnit 5, Docker Compose.
