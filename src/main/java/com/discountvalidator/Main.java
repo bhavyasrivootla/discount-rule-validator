@@ -1,16 +1,11 @@
 package com.discountvalidator;
 
-import com.discountvalidator.db.Database;
-import com.discountvalidator.http.ApiServer;
-import com.discountvalidator.service.CouponService;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-public final class Main {
-    public static void main(String[] args) throws Exception {
-        Database db = Database.fromConfig();
-        System.out.println("Initialising database schema and sample data...");
-        db.initialize();
-        new ApiServer(new CouponService(db), db.serverPort()).start();
-        System.out.println("Discount Rule Validator running on http://localhost:" + db.serverPort());
-        System.out.println("Try: GET http://localhost:" + db.serverPort() + "/api/coupons");
+@SpringBootApplication
+public class Main {
+    public static void main(String[] args) {
+        SpringApplication.run(Main.class, args);
     }
 }
