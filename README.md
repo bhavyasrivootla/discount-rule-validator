@@ -1,5 +1,5 @@
 # Discount Rule Validator
-
+[![CI](https://github.com/bhavyasrivootla/discount-rule-validator/actions/workflows/ci.yml/badge.svg)](https://github.com/bhavyasrivootla/discount-rule-validator/actions/workflows/ci.yml)
 REST backend in **Core Java 17 + MySQL** (plain JDBC, JDK built-in HTTP server, hand-written JSON — the only
 dependency is the MySQL JDBC driver). It validates one or more coupon codes against a user's cart, enforces all
 promotion rules, calculates the discount and records redemptions.
