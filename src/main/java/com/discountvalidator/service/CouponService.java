@@ -1,14 +1,27 @@
 package com.discountvalidator.service;
 
-import com.discountvalidator.db.CouponDao;
-import com.discountvalidator.db.Database;
-import com.discountvalidator.db.RedemptionDao;
-import com.discountvalidator.model.*;
-
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import com.discountvalidator.db.AuditDao;
+import com.discountvalidator.db.CouponDao;
+import com.discountvalidator.db.Database;
+import com.discountvalidator.db.RedemptionDao;
+import com.discountvalidator.model.ApiException;
+import com.discountvalidator.model.Cart;
+import com.discountvalidator.model.Coupon;
+import com.discountvalidator.model.CouponDecision;
+import com.discountvalidator.model.EvaluationMode;
+import com.discountvalidator.model.Redemption;
+import com.discountvalidator.model.ValidationResult;
 
 /** Orchestrates DAOs + rule engine. Owns transactions. */
 public final class CouponService {
@@ -17,6 +30,7 @@ public final class CouponService {
     private final Database db;
     private final CouponDao coupons = new CouponDao();
     private final RedemptionDao redemptions = new RedemptionDao();
+        private final AuditDao audit = new AuditDao();
     private final DiscountEngine engine = new DiscountEngine();
 
     public CouponService(Database db) {
@@ -59,6 +73,7 @@ public final class CouponService {
                     if (d.applied())
                         redemptions.insert(c, d.couponId(), cart.userId(), orderId, d.discount(), result.subtotal());
                 }
+                audit.insert(c, orderId, cart.userId(), mode, codes, result);
                 c.commit();
                 return result;
             } catch (SQLException | RuntimeException e) {
@@ -119,6 +134,13 @@ public final class CouponService {
     public List<Redemption> redemptionsOf(String userId) {
         try (Connection c = db.get()) {
             return redemptions.findByUser(c, userId);
+        } catch (SQLException e) {
+            throw dbError(e);
+        }
+    }
+        public List<Map<String, Object>> auditOf(String orderId) {
+        try (Connection c = db.get()) {
+            return audit.findByOrder(c, orderId);
         } catch (SQLException e) {
             throw dbError(e);
         }

@@ -35,3 +35,19 @@ CREATE TABLE IF NOT EXISTS redemptions (
   KEY idx_user_coupon (user_id, coupon_id),
   CONSTRAINT fk_red_coupon FOREIGN KEY (coupon_id) REFERENCES coupons(id)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS decision_audit (
+  id              BIGINT AUTO_INCREMENT PRIMARY KEY,
+  order_id        VARCHAR(64)   NOT NULL,
+  user_id         VARCHAR(64)   NOT NULL,
+  eval_mode       VARCHAR(20)   NOT NULL,
+  requested_codes VARCHAR(500)  NOT NULL,
+  subtotal        DECIMAL(12,2) NOT NULL,
+  total_discount  DECIMAL(12,2) NOT NULL,
+  final_amount    DECIMAL(12,2) NOT NULL,
+  any_applied     BOOLEAN       NOT NULL,
+  decisions_json  TEXT          NOT NULL,
+  created_at      DATETIME(3)   NOT NULL,
+  KEY idx_audit_order (order_id),
+  KEY idx_audit_user (user_id)
+) ENGINE=InnoDB;

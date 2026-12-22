@@ -1,12 +1,28 @@
 package com.discountvalidator.http;
 
-import com.discountvalidator.model.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.discountvalidator.model.ApiException;
+import com.discountvalidator.model.Cart;
+import com.discountvalidator.model.Coupon;
+import com.discountvalidator.model.CouponDecision;
+import com.discountvalidator.model.EvaluationMode;
+import com.discountvalidator.model.Redemption;
+import com.discountvalidator.model.ValidationResult;
 import com.discountvalidator.service.CouponService;
 import com.discountvalidator.util.Json;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.*;
 
 @RestController
 public class CouponController {
@@ -69,6 +85,14 @@ public class CouponController {
         for (Redemption r : service.redemptionsOf(userId))
             list.add(redemptionJson(r));
         return list;
+    }
+
+    @GetMapping("/api/audit/{orderId}")
+    public Object audit(@PathVariable String orderId) {
+        List<Map<String, Object>> rows = service.auditOf(orderId);
+        if (rows.isEmpty())
+            throw new ApiException(404, "AUDIT_NOT_FOUND", "No audit record for order " + orderId);
+        return rows;
     }
 
     private static Map<String, Object> resultJson(ValidationResult r, String orderId, EvaluationMode mode) {
